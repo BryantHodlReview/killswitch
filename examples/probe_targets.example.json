@@ -1,0 +1,20 @@
+{
+  "hosts": {
+    "remote-vps": {"ssh_alias": "my-vps-ssh-alias", "use_sudo": false},
+    "local": {"ssh_alias": null, "use_sudo": false}
+  },
+  "targets": [
+    {
+      "bot": "example-scanner",
+      "label": "Example scanner",
+      "host": "remote-vps",
+      "kind": "service",
+      "unit": "example-scanner",
+      "max_errors_24h": 0,
+      "extra_checks": [
+        {"type": "file_contains", "rule": "hard_rule_present", "path": "/opt/example/config.py", "pattern": "LIMIT = 100", "severity": "critical"},
+        {"type": "file_fresh", "rule": "heartbeat_file_fresh", "path": "/opt/example/heartbeat.txt", "max_age_s": 900}
+      ]
+    }
+  ]
+}

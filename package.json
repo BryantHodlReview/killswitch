@@ -1,0 +1,30 @@
+{
+  "name": "killswitch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent watchdog, rule checker, and signed kill-switch for AI agents and crypto trading bots.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start --port 3000",
+    "test": "vitest run && python3 -m pytest -q tests/test_probe.py",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "next": "^15.5.31",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
+  }
+}
