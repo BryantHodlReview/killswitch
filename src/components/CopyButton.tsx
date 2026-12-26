@@ -15,7 +15,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       }
       setFailed(false);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       const area = document.createElement("textarea");
       area.value = value;
@@ -29,7 +29,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       if (ok) {
         setFailed(false);
         setCopied(true);
-        setTimeout(() => setCopied(false), 1200);
+        setTimeout(() => setCopied(false), 2000);
         return;
       }
       setFailed(true);

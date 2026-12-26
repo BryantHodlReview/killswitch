@@ -24,6 +24,8 @@ export function SiteHeader({
           <span className="qes-active">QES ACTIVE</span>
         </div>
         <nav className="nav">
+          <Link href="/scan">Scan</Link>
+          <Link href="/simulate">Simulate</Link>
           <Link href="/token">Token</Link>
           <Link href="/status">Status</Link>
           <Link href="/sdk">SDK</Link>
@@ -58,6 +60,8 @@ export function SiteFooter() {
         <a href={X_ACCOUNT_URL} target="_blank" rel="noopener noreferrer">
           @killswitch5bot on X
         </a>
+        <Link href="/scan">Token scanner</Link>
+        <Link href="/simulate">Attack simulator</Link>
         <Link href="/token">$KSW verification</Link>
         <Link href="/status">Live status</Link>
         <Link href="/sdk">Bot SDK</Link>

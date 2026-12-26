@@ -12,10 +12,12 @@ Killswitch never holds private keys, never trades, and never stops a process its
 
 Paid plans are activated by sending USDC or SOL on Solana to `45UjpWHcnDCPjMsKvFnrpJ84vGKXYuVSB5VSuxXADbsG`, or transparent ZEC to `t1UVDJSqatQ7a7kUgu2uwqnJJ18tuMqv86x`, then pasting the confirmed transaction id and the sending wallet in the dashboard. The paying wallet must sign a one-time confirmation bound to the signed-in account. Pro requires at least 9.99 USDC (mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), 0.065 SOL, or $9.99 of ZEC at a public spot price. Max requires at least 19.99 USDC, 0.13 SOL, or $19.99 of ZEC. Each payment lasts 30 days, and each transaction can be redeemed once.
 
-## Killswitch v2.1
+## Killswitch v2.2
 
-Shipped through v2.1 and live at [https://killswitch.apps.grok.bot](https://killswitch.apps.grok.bot):
+Shipped through v2.2 and live at [https://killswitch.apps.grok.bot](https://killswitch.apps.grok.bot):
 
+- **v2.2 `/scan` free public Token & Contract Risk Scanner** — zero-signup scan of a Solana mint or an EVM contract (Ethereum, Base, Arbitrum, BNB Chain, Polygon, Optimism, Avalanche) using live DexScreener, RugCheck, and GoPlus data, graded LOW / MEDIUM / HIGH / CRITICAL, with missing upstream fields labeled unavailable instead of guessed (`/api/public/token-scan`)
+- **v2.2 `/simulate` live Interactive Attack Simulator** — three labeled synthetic drills (wallet drain, secret leak, threat-graph correlation) run against the real Killswitch defense engine, including HMAC-SHA256 kill-switch signatures and SHA-256 audit hashes (`/api/public/simulate`)
 - **v2.1 `/token` anti-scam verification hub** — official $KSW fair-launch details and contract-address verification, with no ROI or yield claims
 - **v2.1 `/status` live security wall** — real server uptime, subsystem health, database status, and recorded public QES scan counts (`/api/public/status`)
 - **v2.1 `/sdk` 3-line bot SDKs** — zero-dependency TypeScript (`agent/killswitch_sdk.ts`) and Python (`agent/killswitch_sdk.py`) drop-in SDKs with HMAC-SHA256 webhook verification and copy-paste starter templates
@@ -28,7 +30,7 @@ Shipped through v2.1 and live at [https://killswitch.apps.grok.bot](https://kill
 - **Drain Velocity Radar** — flags rapid balance drains
 - **Key-Leak Guard** — secret-leak detection
 - **SHA-256 hash-chained audit logs** — tamper-evident audit trail
-- **90 passing tests**
+- **100 passing tests**
 - **MIT open-source probe** — zero-dependency read-only Python probe in `agent/killswitch_probe.py`
 
 ## Features
@@ -43,6 +45,7 @@ Shipped through v2.1 and live at [https://killswitch.apps.grok.bot](https://kill
 - Live public QES threat feed with masked addresses, plus embeddable Protected by Killswitch SVG badges
 - Instant Telegram and Discord alert channels with masked credential previews, plus per-bot custom auto-trip rules
 - `/token` anti-scam verification hub, `/status` live security wall, and `/sdk` 3-line TypeScript and Python bot SDKs
+- Free zero-signup `/scan` Token & Contract Risk Scanner for Solana and EVM contracts, plus the `/simulate` Interactive Attack Simulator
 - Pro ($9.99/mo on Solana or Zcash): up to 5 bots, 5 wallets, and signed kill-switch webhooks
 - Max ($19.99/mo on Solana or Zcash): unlimited bots and wallets, plus priority webhook alerts
 - On-chain payment verification against public Solana RPC and Zcash explorers, with paying-wallet signatures and replay protection

@@ -1,5 +1,9 @@
 const RELEASES = [
   {
+    version: "v2.2",
+    title: "Free Public Token & Contract Risk Scanner (/scan) & Live Interactive Attack Simulator (/simulate)",
+  },
+  {
     version: "v2.1",
     title: "Official /token Anti-Scam Hub, Public /status Wall & 3-Line Bot SDK (Node/TS + Python)",
   },

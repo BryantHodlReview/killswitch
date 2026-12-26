@@ -76,6 +76,16 @@ export default function HomePage() {
         </section>
 
         <section className="section card">
+          <div className="kicker">v2.2 · Live</div>
+          <h2>Free public token risk scanner and live interactive attack simulator</h2>
+          <p className="muted">
+            Scan a Solana mint or EVM contract on <Link href="/scan">/scan</Link> with live DexScreener, RugCheck, and
+            GoPlus data. Run the three sandbox drills on <Link href="/simulate">/simulate</Link> against the real
+            Killswitch defense engine.
+          </p>
+        </section>
+
+        <section className="section card">
           <div className="kicker">v2.1 · Live</div>
           <h2>Official /token anti-scam hub, public /status wall, and a 3-line bot SDK</h2>
           <p className="muted">

@@ -796,6 +796,23 @@ pre, .code {
 }
 .status-grid strong { display: block; margin-top: 6px; }
 .sdk-templates pre { white-space: pre-wrap; }
+.token-scan, .attack-simulator { display: grid; gap: 16px; margin: 12px 0 28px; }
+.token-scan form, .token-scan label { display: grid; gap: 8px; }
+.token-scan form { gap: 14px; }
+.token-findings { margin: 12px 0; padding-left: 18px; }
+.token-risk-card { display: grid; gap: 12px; }
+.simulate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.simulate-result, .simulate-result pre, .token-scan, .attack-simulator, .token-risk-card {
+  max-width: 100%;
+  min-width: 0;
+}
+.simulate-result pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: auto;
+  max-height: 480px;
+}
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -842,7 +859,7 @@ th { color: var(--muted); font-weight: 600; font-family: var(--font-mono), monos
 }
 
 @media (max-width: 860px) {
-  .grid-3, .grid-2, .stats, .status-grid { grid-template-columns: 1fr 1fr; }
+  .grid-3, .grid-2, .stats, .status-grid, .simulate-grid { grid-template-columns: 1fr 1fr; }
   h1 { font-size: 32px; }
   .hero-layout { grid-template-columns: 1fr; }
   .qes-grid { grid-template-columns: 1fr; }
@@ -882,6 +899,7 @@ th { color: var(--muted); font-weight: 600; font-family: var(--font-mono), monos
   .qes-dash-bar { flex-wrap: wrap; }
   .threat-graph-stats { grid-template-columns: 1fr; }
   .status-grid { grid-template-columns: 1fr; }
+  .simulate-grid { grid-template-columns: 1fr; }
   .token-ca-status { font-size: 18px; }
   .site-header .wrap {
     min-height: 52px;
