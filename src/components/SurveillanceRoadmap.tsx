@@ -27,7 +27,7 @@ export function SurveillanceRoadmap() {
           <p>
             Live SHA-256 hash-chained audit logs for secret-leak blocks, QES grade changes, drain spikes, SSRF blocks,
             rate-limit abuse, shared-key conflicts, trial expiry, flagged counterparties, threat-graph trips, and
-            kill-switch triggers.
+            kill-switch triggers, alert-channel changes, alert dispatches, and auto-trip events.
           </p>
         </article>
       </div>

@@ -12,18 +12,23 @@ Killswitch never holds private keys, never trades, and never stops a process its
 
 Paid plans are activated by sending USDC or SOL on Solana to `45UjpWHcnDCPjMsKvFnrpJ84vGKXYuVSB5VSuxXADbsG`, or transparent ZEC to `t1UVDJSqatQ7a7kUgu2uwqnJJ18tuMqv86x`, then pasting the confirmed transaction id and the sending wallet in the dashboard. The paying wallet must sign a one-time confirmation bound to the signed-in account. Pro requires at least 9.99 USDC (mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), 0.065 SOL, or $9.99 of ZEC at a public spot price. Max requires at least 19.99 USDC, 0.13 SOL, or $19.99 of ZEC. Each payment lasts 30 days, and each transaction can be redeemed once.
 
-## Killswitch v1.9
+## Killswitch v2.1
 
-Shipped in v1.9 and live at [https://killswitch.apps.grok.bot](https://killswitch.apps.grok.bot):
+Shipped through v2.1 and live at [https://killswitch.apps.grok.bot](https://killswitch.apps.grok.bot):
 
-- **10-chain QES Scanner** — read-only Quantum Exposure Surveillance across Solana, Base, Ethereum, Arbitrum, World Chain, BNB Chain, Polygon, Optimism, Avalanche, and Bitcoin, including the public zero-signup scanner and its shareable threat card
-- **Live Public QES Threat Feed** — real public QES scans, with addresses masked
-- **Embeddable SVG badges** — live "Protected by Killswitch" status shields for GitHub READMEs and bot dashboards
-- **Cross-Wallet Threat-Graph Correlation** — shared-spender blast radius, flagged counterparties, and linked kill-switch trips
+- **v2.1 `/token` anti-scam verification hub** — official $KSW fair-launch details and contract-address verification, with no ROI or yield claims
+- **v2.1 `/status` live security wall** — real server uptime, subsystem health, database status, and recorded public QES scan counts (`/api/public/status`)
+- **v2.1 `/sdk` 3-line bot SDKs** — zero-dependency TypeScript (`agent/killswitch_sdk.ts`) and Python (`agent/killswitch_sdk.py`) drop-in SDKs with HMAC-SHA256 webhook verification and copy-paste starter templates
+- **v2.0 Telegram & Discord alert channels** — instant per-bot alert channels with strict host allowlists and masked credential previews
+- **v2.0 Custom Auto-Trip Rules** — per-bot heartbeat timeout, drain-velocity threshold, and auto-trip toggles that pause the bot, fire the signed kill-switch webhook plus Telegram/Discord alerts, and log to the audit chain
+- **v1.9 Live Public QES Threat Feed** — real public QES scans, with addresses masked
+- **v1.9 Embeddable SVG badges** — live "Protected by Killswitch" status shields for GitHub READMEs and bot dashboards
+- **v1.8 Threat-Graph Correlation** — cross-wallet shared-spender blast radius, flagged counterparties, and linked kill-switch trips
+- **v1.7 10-Chain Public QES Scanner** — read-only Quantum Exposure Surveillance across Solana, Base, Ethereum, Arbitrum, World Chain, BNB Chain, Polygon, Optimism, Avalanche, and Bitcoin, including the public zero-signup scanner and its shareable threat card
 - **Drain Velocity Radar** — flags rapid balance drains
 - **Key-Leak Guard** — secret-leak detection
 - **SHA-256 hash-chained audit logs** — tamper-evident audit trail
-- **72 passing tests**
+- **90 passing tests**
 - **MIT open-source probe** — zero-dependency read-only Python probe in `agent/killswitch_probe.py`
 
 ## Features
@@ -36,6 +41,8 @@ Shipped in v1.9 and live at [https://killswitch.apps.grok.bot](https://killswitc
 - Public zero-signup QES wallet scanner with a shareable threat card
 - Cross-wallet threat-graph correlation with shared-spender blast radius, flagged counterparties, and linked kill-switch trips
 - Live public QES threat feed with masked addresses, plus embeddable Protected by Killswitch SVG badges
+- Instant Telegram and Discord alert channels with masked credential previews, plus per-bot custom auto-trip rules
+- `/token` anti-scam verification hub, `/status` live security wall, and `/sdk` 3-line TypeScript and Python bot SDKs
 - Pro ($9.99/mo on Solana or Zcash): up to 5 bots, 5 wallets, and signed kill-switch webhooks
 - Max ($19.99/mo on Solana or Zcash): unlimited bots and wallets, plus priority webhook alerts
 - On-chain payment verification against public Solana RPC and Zcash explorers, with paying-wallet signatures and replay protection

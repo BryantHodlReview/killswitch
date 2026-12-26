@@ -1,5 +1,13 @@
 const RELEASES = [
   {
+    version: "v2.1",
+    title: "Official /token Anti-Scam Hub, Public /status Wall & 3-Line Bot SDK (Node/TS + Python)",
+  },
+  {
+    version: "v2.0",
+    title: "Instant Telegram & Discord Alert Channels + Custom Auto-Trip Rules Engine",
+  },
+  {
     version: "v1.9",
     title: 'Live Public QES Threat Feed & Embeddable "Protected by Killswitch" Badges',
   },

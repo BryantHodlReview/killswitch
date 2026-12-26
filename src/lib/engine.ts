@@ -4,6 +4,8 @@ import { sendAlert, sendKillSwitch, type Delivery, type DispatchSettings } from 
 import { newId, nowSeconds, randomToken, sha256Hex } from "./ids";
 import { evaluateRule, type RuleCheck, type RuleResult } from "./rules";
 import { recordSecurityEvent } from "./audit";
+import { autoTripBot, loadAutoTripRules } from "./auto-trip-rules";
+import { dispatchBotAlertChannels } from "./bot-alerts";
 import { getAccountPlan, upgradeMessage } from "./plans";
 import { trialState } from "./trial";
 import { MAX_RULES, clampNumber, validateBotName } from "./validate";
@@ -30,6 +32,7 @@ export type BotRow = {
   status: string;
   sharing_paused: boolean;
   threat_paused: boolean;
+  defense_paused: boolean;
 };
 
 export type SettingsRow = DispatchSettings & {
@@ -76,6 +79,7 @@ function mapBot(row: Record<string, unknown>): BotRow {
     status: String(row.status),
     sharing_paused: asBool(row.sharing_paused),
     threat_paused: asBool(row.threat_paused),
+    defense_paused: asBool(row.defense_paused),
   };
 }
 
@@ -242,6 +246,7 @@ export async function deleteBot(userId: string, botId: string): Promise<void> {
   await sql("delete from bot_rules where bot_id = $1", [botId]);
   await sql("update wallets set bot_id = null where bot_id = $1 and user_id = $2", [botId, userId]);
   await sql("delete from alerts where bot_id = $1 and user_id = $2", [botId, userId]);
+  await sql("delete from bot_alert_channels where bot_id = $1 and user_id = $2", [botId, userId]);
   await sql("delete from bots where id = $1 and user_id = $2", [botId, userId]);
 }
 
@@ -323,6 +328,7 @@ export async function armKillSwitch(botId: string, reason: string): Promise<void
   const bot = await sqlOne<{ user_id: string; name: string }>("select user_id, name from bots where id = $1", [botId]);
   if (bot) {
     await recordSecurityEvent(bot.user_id, "KILLSWITCH_TRIGGERED", `KILLSWITCH_TRIGGERED bot=${bot.name}`);
+    await dispatchBotAlertChannels(bot.user_id, botId, bot.name, "KILLSWITCH", "critical", reason);
   }
 }
 
@@ -330,7 +336,7 @@ export async function resetKillSwitch(userId: string, botId: string): Promise<vo
   const bot = await getBotById(userId, botId);
   if (!bot) throw new Error("Unknown bot");
   await sql(
-    "update bots set kill_switch = 'disarmed', kill_switch_reason = null, kill_switch_at = null, threat_paused = false where id = $1 and user_id = $2",
+    "update bots set kill_switch = 'disarmed', kill_switch_reason = null, kill_switch_at = null, threat_paused = false, defense_paused = false where id = $1 and user_id = $2",
     [botId, userId],
   );
   await recompute(botId, false);
@@ -347,7 +353,7 @@ async function latestFailedRules(botId: string): Promise<number> {
 }
 
 export async function computeStatus(bot: BotRow): Promise<string> {
-  if (bot.sharing_paused || bot.threat_paused) return "paused";
+  if (bot.sharing_paused || bot.threat_paused || bot.defense_paused) return "paused";
   const t = now();
   const stale = bot.expect_heartbeats && t - (bot.last_heartbeat || bot.registered_at) > bot.timeout_s;
   if (stale || bot.reported_status === "down") return "down";
@@ -378,6 +384,12 @@ export async function recompute(botId: string, allowAlerts = true): Promise<stri
         ? "reported down by probe"
         : `no heartbeat for ${age.toFixed(0)}s (timeout ${bot.timeout_s.toFixed(0)}s)`;
     await raiseAlert(bot, "DOWN", "critical", `${bot.name} is DOWN: ${why}`);
+    await dispatchBotAlertChannels(bot.user_id, bot.id, bot.name, "DOWN", "critical", `${bot.name} is DOWN: ${why}`);
+    const rules = await loadAutoTripRules(bot.user_id, bot.id);
+    if (rules?.autoTripOnStale && bot.reported_status !== "down") {
+      await autoTripBot(bot.user_id, bot.id, `${bot.name} auto-tripped: ${why}`, "heartbeat_stale");
+      return "paused";
+    }
   }
   return next;
 }

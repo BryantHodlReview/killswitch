@@ -1,4 +1,6 @@
 import { recordSecurityEvent } from "./audit";
+import { autoTripBot, loadAutoTripRules } from "./auto-trip-rules";
+import { dispatchBotAlertChannels } from "./bot-alerts";
 import { sql, sqlOne } from "./db";
 import { sendKillSwitch } from "./dispatcher";
 import { armKillSwitch, getSettings } from "./engine";
@@ -361,7 +363,37 @@ export async function scanThreatGraph(userId: string): Promise<
     throw failure;
   }
   const graph = await getThreatGraph(userId);
+  await notifyThreatGraphCritical(userId, graph);
   return { ...graph, scannedWallets: scanned, rpcErrors };
+}
+
+async function notifyThreatGraphCritical(userId: string, graph: ThreatGraphView): Promise<void> {
+  if (graph.status !== "CRITICAL") return;
+  const linkedWalletIds = new Set(
+    graph.clusters.filter((cluster) => cluster.tier === "CRITICAL").flatMap((cluster) => cluster.walletIds),
+  );
+  const wallets = await sql<{ id: string; bot_id: string | null }>(
+    "select id, bot_id from wallets where user_id = $1",
+    [userId],
+  );
+  const botIds = [
+    ...new Set(
+      wallets.filter((wallet) => linkedWalletIds.has(wallet.id) && wallet.bot_id).map((wallet) => wallet.bot_id as string),
+    ),
+  ];
+  for (const botId of botIds) {
+    const bot = await sqlOne<{ id: string; name: string }>("select id, name from bots where id = $1 and user_id = $2", [
+      botId,
+      userId,
+    ]);
+    if (!bot) continue;
+    const message = `Threat-graph CRITICAL correlation on linked wallets for ${bot.name}`;
+    await dispatchBotAlertChannels(userId, bot.id, bot.name, "THREAT_GRAPH", "critical", message);
+    const rules = await loadAutoTripRules(userId, bot.id);
+    if (rules?.autoTripOnThreatGraphCritical) {
+      await autoTripBot(userId, bot.id, message, "threat_graph_critical");
+    }
+  }
 }
 
 export async function flagCounterparty(
@@ -427,11 +459,13 @@ export async function flagCounterparty(
     ]);
     if (bot) affectedBots.push(bot);
   }
+  const graph = correlateThreatGraph(await loadGraphInputs(userId));
+  await notifyThreatGraphCritical(userId, graph);
   return {
     flagged: { chain, address: normalized, reason },
     affectedWallets,
     affectedBots,
-    graph: correlateThreatGraph(await loadGraphInputs(userId)),
+    graph,
   };
 }
 

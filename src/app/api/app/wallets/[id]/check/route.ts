@@ -1,5 +1,7 @@
 import { isUser, requireUser } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
+import { autoTripBot, loadAutoTripRules } from "@/lib/auto-trip-rules";
+import { dispatchBotAlertChannels } from "@/lib/bot-alerts";
 import { getBotById, raiseAlert, type BotRow } from "@/lib/engine";
 import { clientKey, json, rateLimit } from "@/lib/http";
 import { nowSeconds } from "@/lib/ids";
@@ -41,9 +43,20 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
     const snapshot = await snapshotWallet(chain, String(wallet.address));
     const qes = evaluateQes(snapshot, Number(wallet.qes_hot_cap ?? 1));
+    let bot: BotRow | null = null;
+    if (wallet.bot_id) bot = await getBotById(user.id, String(wallet.bot_id));
+    if (!bot) {
+      const first = await sqlOne<Record<string, unknown>>("select * from bots where user_id = $1 order by name limit 1", [
+        user.id,
+      ]);
+      if (first) bot = await getBotById(user.id, String(first.id));
+    }
+    const rules = bot ? await loadAutoTripRules(user.id, bot.id) : null;
+    const drainThresholdPct = rules?.drainVelocityThresholdPct ?? 35;
     const velocity = detectDrainVelocity(
       previous?.snapshot?.balance == null ? null : Number(previous.snapshot.balance),
       snapshot.balance,
+      drainThresholdPct / 100,
     );
     if (previous?.qes?.grade && previous.qes.grade !== qes.grade) {
       await recordSecurityEvent(
@@ -75,7 +88,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         rule: "drain_velocity",
         observed: velocity.dropRatio,
         op: "<=" as const,
-        threshold: 0.35,
+        threshold: drainThresholdPct / 100,
         severity: "critical" as const,
         detail: velocity.spiked
           ? `DRAIN_VELOCITY_SPIKE: native balance dropped ${(velocity.dropRatio * 100).toFixed(1)}%`
@@ -95,14 +108,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const failed = checks.filter((c) => !c.passed);
     let alert = null;
     if (failed.length > 0) {
-      let bot: BotRow | null = null;
-      if (wallet.bot_id) bot = await getBotById(user.id, String(wallet.bot_id));
-      if (!bot) {
-        const first = await sqlOne<Record<string, unknown>>("select * from bots where user_id = $1 order by name limit 1", [
-          user.id,
-        ]);
-        if (first) bot = await getBotById(user.id, String(first.id));
-      }
       if (bot) {
         const severity = failed.some((c) => c.severity === "critical") ? "critical" : "warning";
         alert = await raiseAlert(
@@ -112,15 +117,43 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           `${wallet.chain} wallet ${String(wallet.address).slice(0, 10)}…: ${failed.map((c) => c.detail).join("; ")}`,
           `${bot.id}|WALLET|${id}`,
         );
-        if (severity === "critical") {
+        if (velocity.spiked) {
+          await dispatchBotAlertChannels(
+            user.id,
+            bot.id,
+            bot.name,
+            "DRAIN_VELOCITY_SPIKE",
+            "critical",
+            `DRAIN_VELOCITY_SPIKE drop=${(velocity.dropRatio * 100).toFixed(1)}% threshold=${drainThresholdPct}%`,
+          );
+        }
+        const otherCritical = failed.some((c) => c.severity === "critical" && c.rule !== "drain_velocity");
+        if (velocity.spiked && rules?.autoTripOnDrain) {
+          await autoTripBot(
+            user.id,
+            bot.id,
+            `DRAIN_VELOCITY_SPIKE drop=${(velocity.dropRatio * 100).toFixed(1)}% threshold=${drainThresholdPct}%`,
+            "drain_velocity",
+          );
+        } else if (otherCritical || (severity === "critical" && !velocity.spiked)) {
           await sql("update bots set kill_switch = 'armed', kill_switch_reason = $1, kill_switch_at = $2 where id = $3", [
             failed[0].detail,
             nowSeconds(),
             bot.id,
           ]);
           await recordSecurityEvent(user.id, "KILLSWITCH_TRIGGERED", `KILLSWITCH_TRIGGERED wallet check`);
+          await dispatchBotAlertChannels(user.id, bot.id, bot.name, "KILLSWITCH", "critical", failed[0].detail);
         }
       }
+    } else if (velocity.spiked && bot) {
+      await dispatchBotAlertChannels(
+        user.id,
+        bot.id,
+        bot.name,
+        "DRAIN_VELOCITY_SPIKE",
+        "critical",
+        `DRAIN_VELOCITY_SPIKE drop=${(velocity.dropRatio * 100).toFixed(1)}% threshold=${drainThresholdPct}%`,
+      );
     }
     return json({ ...result, alert });
   } catch (error) {

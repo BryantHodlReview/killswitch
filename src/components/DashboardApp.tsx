@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { playWatchClick } from "@/lib/dreadAudio";
 import type { PlanId } from "@/lib/plan-catalog";
 import { chainLabel, nativeUnit } from "@/lib/wallet";
+import { AlertRulesPanel } from "./AlertRulesPanel";
 import { CopyButton } from "./CopyButton";
 import { QesFront } from "./QesFront";
 import { SentinelEye } from "./SentinelEye";
@@ -424,6 +425,7 @@ function BotCard({
         ))}
       </ul>
       <TrustBadgeCard botId={bot.id} compact />
+      <AlertRulesPanel botId={bot.id} onError={onError} onNotice={onNotice} />
       <div className="stack" style={{ marginTop: 12 }}>
         <div className="copy-row"><code>{bot.token}</code><CopyButton value={bot.token} label="Token" /></div>
         <div className="copy-row"><code>{heartbeatUrl}</code><CopyButton value={heartbeatUrl} label="Heartbeat URL" /></div>

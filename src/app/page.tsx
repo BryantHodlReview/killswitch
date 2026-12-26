@@ -76,6 +76,27 @@ export default function HomePage() {
         </section>
 
         <section className="section card">
+          <div className="kicker">v2.1 · Live</div>
+          <h2>Official /token anti-scam hub, public /status wall, and a 3-line bot SDK</h2>
+          <p className="muted">
+            Verify $KSW launch status on <Link href="/token">/token</Link> before trusting any contract address.
+            Watch live server telemetry on <Link href="/status">/status</Link>. Drop the Node/TypeScript or Python SDK
+            into a bot from <Link href="/sdk">/sdk</Link>.
+          </p>
+        </section>
+
+        <section className="section card">
+          <div className="kicker">v2.0 · Live</div>
+          <h2>Instant Telegram and Discord alerts, plus custom auto-trip rules</h2>
+          <p className="muted">
+            Each bot can send masked Discord and Telegram alerts for stale heartbeats, drain-velocity spikes,
+            Threat-Graph CRITICAL correlations, and kill-switch trips. Operators can set a per-bot heartbeat timeout,
+            drain threshold, and which of those events automatically pause the bot and fire the signed kill-switch webhook.
+            Saved webhook URLs and Telegram bot tokens are never returned in full.
+          </p>
+        </section>
+
+        <section className="section card">
           <div className="kicker">Cybersecurity Suite · Live</div>
           <h2>Secret-leak guard, audit log, and drain radar</h2>
           <p className="muted">

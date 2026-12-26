@@ -65,6 +65,18 @@ export default function DocsPage() {
         </section>
 
         <section className="section card">
+          <h2>Telegram, Discord, and Auto-Trip Rules</h2>
+          <p className="muted">
+            Signed-in operators can save per-bot alert channels with <code>PUT /api/bots/&lt;botId&gt;/alerts</code> and
+            read masked previews with <code>GET /api/bots/&lt;botId&gt;/alerts</code>. Discord webhook URLs must be HTTPS
+            on discord.com or discordapp.com. Telegram messages are sent only to api.telegram.org. Raw webhook URLs and
+            bot tokens are never returned after save. <code>POST /api/bots/&lt;botId&gt;/alerts/test</code> sends a test
+            alert. <code>PUT /api/bots/&lt;botId&gt;/rules</code> sets heartbeat timeout, drain-velocity threshold, and
+            which events automatically pause the bot.
+          </p>
+        </section>
+
+        <section className="section card">
           <h2>Cybersecurity Suite</h2>
           <p className="muted">
             The live Cybersecurity Suite includes a secret-leak guard, a tamper-evident SHA-256 audit log, a drain-velocity

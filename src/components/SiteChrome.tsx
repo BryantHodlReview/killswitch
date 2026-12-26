@@ -24,6 +24,9 @@ export function SiteHeader({
           <span className="qes-active">QES ACTIVE</span>
         </div>
         <nav className="nav">
+          <Link href="/token">Token</Link>
+          <Link href="/status">Status</Link>
+          <Link href="/sdk">SDK</Link>
           <Link href="/docs">Docs</Link>
           <Link href="/requirements">Requirements</Link>
           <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">
@@ -55,6 +58,9 @@ export function SiteFooter() {
         <a href={X_ACCOUNT_URL} target="_blank" rel="noopener noreferrer">
           @killswitch5bot on X
         </a>
+        <Link href="/token">$KSW verification</Link>
+        <Link href="/status">Live status</Link>
+        <Link href="/sdk">Bot SDK</Link>
         <Link href="/requirements">Requirements & Restrictions</Link>
         <span>30-Day Free Trial · Pro · Max</span>
       </div>

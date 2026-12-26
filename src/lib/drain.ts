@@ -9,7 +9,11 @@ export type DrainVerdict = {
   status: "PENDING" | "STABLE" | "DRAIN_VELOCITY_SPIKE";
 };
 
-export function detectDrainVelocity(priorBalance: number | null, currentBalance: number): DrainVerdict {
+export function detectDrainVelocity(
+  priorBalance: number | null,
+  currentBalance: number,
+  dropThreshold = DRAIN_DROP_RATIO,
+): DrainVerdict {
   if (priorBalance == null || !Number.isFinite(priorBalance) || !Number.isFinite(currentBalance)) {
     return {
       spiked: false,
@@ -23,7 +27,8 @@ export function detectDrainVelocity(priorBalance: number | null, currentBalance:
     return { spiked: false, dropRatio: 0, priorBalance, currentBalance, status: "STABLE" };
   }
   const dropRatio = (priorBalance - currentBalance) / priorBalance;
-  const spiked = dropRatio >= DRAIN_DROP_RATIO;
+  const threshold = Number.isFinite(dropThreshold) ? dropThreshold : DRAIN_DROP_RATIO;
+  const spiked = dropRatio >= threshold;
   return {
     spiked,
     dropRatio,
