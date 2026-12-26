@@ -3,7 +3,10 @@ import { sql, sqlOne } from "./db";
 import { sendAlert, sendKillSwitch, type Delivery, type DispatchSettings } from "./dispatcher";
 import { newId, nowSeconds, randomToken, sha256Hex } from "./ids";
 import { evaluateRule, type RuleCheck, type RuleResult } from "./rules";
-import { FREE_BOT_LIMIT, MAX_RULES, clampNumber, validateBotName } from "./validate";
+import { recordSecurityEvent } from "./audit";
+import { getAccountPlan, upgradeMessage } from "./plans";
+import { trialState } from "./trial";
+import { MAX_RULES, clampNumber, validateBotName } from "./validate";
 
 export type BotRow = {
   id: string;
@@ -25,6 +28,8 @@ export type BotRow = {
   kill_switch_reason: string | null;
   kill_switch_at: number | null;
   status: string;
+  sharing_paused: boolean;
+  threat_paused: boolean;
 };
 
 export type SettingsRow = DispatchSettings & {
@@ -69,6 +74,8 @@ function mapBot(row: Record<string, unknown>): BotRow {
     kill_switch_reason: (row.kill_switch_reason as string | null) ?? null,
     kill_switch_at: row.kill_switch_at == null ? null : Number(row.kill_switch_at),
     status: String(row.status),
+    sharing_paused: asBool(row.sharing_paused),
+    threat_paused: asBool(row.threat_paused),
   };
 }
 
@@ -141,8 +148,9 @@ export async function createBot(
   const existing = await sqlOne("select id from bots where user_id = $1 and name = $2", [userId, input.name]);
   if (existing) throw new Error("A bot with that name already exists");
   const count = await countBots(userId);
-  if (count >= FREE_BOT_LIMIT) {
-    throw new Error("Free tier monitors 1 bot. Remove the existing bot to add another.");
+  const plan = await getAccountPlan(userId);
+  if (count >= plan.bots) {
+    throw new Error(upgradeMessage("bot", plan.id));
   }
   const token = `ks_${randomToken(24)}`;
   const id = newId();
@@ -259,11 +267,13 @@ export async function raiseAlert(
   const ts = now();
   const key = dedupKey || `${bot.id}|${kind}`;
   const settings = await getSettings(bot.user_id);
+  const plan = await getAccountPlan(bot.user_id, ts);
+  const cooldown = plan.priorityAlerts ? plan.alertCooldownS : settings.alert_cooldown_s;
   const prev = await sqlOne<{ ts: number }>(
     "select ts from alerts where dedup_key = $1 and suppressed = false order by ts desc limit 1",
     [key],
   );
-  const suppressed = !opts.force && Boolean(prev && ts - Number(prev.ts) < settings.alert_cooldown_s);
+  const suppressed = !opts.force && Boolean(prev && ts - Number(prev.ts) < cooldown);
   const id = newId();
   await sql(
     `insert into alerts (id, user_id, bot_id, bot_name, ts, kind, severity, message, dedup_key, suppressed)
@@ -290,7 +300,15 @@ export async function raiseAlert(
       id,
     ]);
     if (kind === "CRITICAL") {
-      result.kill_switch_delivery = await sendKillSwitch(settings, bot.name, message, id);
+      if (plan.signedKillSwitch) {
+        result.kill_switch_delivery = await sendKillSwitch(settings, bot.name, message, id);
+      } else {
+        result.kill_switch_delivery = {
+          channel: "kill-switch",
+          ok: false,
+          skipped: upgradeMessage("kill-switch", plan.id),
+        };
+      }
     }
   }
   return result;
@@ -302,15 +320,20 @@ export async function armKillSwitch(botId: string, reason: string): Promise<void
     now(),
     botId,
   ]);
+  const bot = await sqlOne<{ user_id: string; name: string }>("select user_id, name from bots where id = $1", [botId]);
+  if (bot) {
+    await recordSecurityEvent(bot.user_id, "KILLSWITCH_TRIGGERED", `KILLSWITCH_TRIGGERED bot=${bot.name}`);
+  }
 }
 
 export async function resetKillSwitch(userId: string, botId: string): Promise<void> {
   const bot = await getBotById(userId, botId);
   if (!bot) throw new Error("Unknown bot");
   await sql(
-    "update bots set kill_switch = 'disarmed', kill_switch_reason = null, kill_switch_at = null where id = $1 and user_id = $2",
+    "update bots set kill_switch = 'disarmed', kill_switch_reason = null, kill_switch_at = null, threat_paused = false where id = $1 and user_id = $2",
     [botId, userId],
   );
+  await recompute(botId, false);
 }
 
 async function latestFailedRules(botId: string): Promise<number> {
@@ -324,6 +347,7 @@ async function latestFailedRules(botId: string): Promise<number> {
 }
 
 export async function computeStatus(bot: BotRow): Promise<string> {
+  if (bot.sharing_paused || bot.threat_paused) return "paused";
   const t = now();
   const stale = bot.expect_heartbeats && t - (bot.last_heartbeat || bot.registered_at) > bot.timeout_s;
   if (stale || bot.reported_status === "down") return "down";
@@ -337,6 +361,11 @@ export async function recompute(botId: string, allowAlerts = true): Promise<stri
   const row = await sqlOne<Record<string, unknown>>("select * from bots where id = $1", [botId]);
   if (!row) return null;
   const bot = mapBot(row);
+  const trial = await trialState(bot.user_id);
+  if (trial.expired) {
+    if (bot.status !== "paused") await sql("update bots set status = 'paused' where id = $1", [botId]);
+    return "paused";
+  }
   const next = await computeStatus(bot);
   if (next !== bot.status) {
     await sql("update bots set status = $1 where id = $2", [next, botId]);
@@ -416,7 +445,15 @@ export async function reportChecks(bot: BotRow, checks: RuleCheck[], recomputeAf
 
 export async function heartbeat(
   bot: BotRow,
-  input: { status?: string; message?: string; source?: string; checks?: RuleCheck[] },
+  input: {
+    status?: string;
+    message?: string;
+    source?: string;
+    checks?: RuleCheck[];
+    instance_id?: string;
+    host_fingerprint?: string;
+    source_ip?: string;
+  },
 ) {
   const ts = now();
   let reported: string | null = null;
@@ -427,14 +464,20 @@ export async function heartbeat(
         s
       ] || "ok";
   }
-  await sql("insert into heartbeats (id, bot_id, ts, status, message, source) values ($1,$2,$3,$4,$5,$6)", [
-    newId(),
-    bot.id,
-    ts,
-    reported,
-    input.message ?? null,
-    input.source ?? null,
-  ]);
+  await sql(
+    "insert into heartbeats (id, bot_id, ts, status, message, source, instance_id, host_fingerprint, source_ip) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+    [
+      newId(),
+      bot.id,
+      ts,
+      reported,
+      input.message ?? null,
+      input.source ?? null,
+      input.instance_id ?? null,
+      input.host_fingerprint ?? null,
+      input.source_ip ?? null,
+    ],
+  );
   await sql(
     "update bots set last_heartbeat = $1, reported_status = coalesce($2, reported_status), reported_message = $3 where id = $4",
     [ts, reported, input.message ?? null, bot.id],
@@ -545,11 +588,13 @@ export async function dashboardData(userId: string, demo = false) {
     [userId],
   );
   const wallets = await sql<Record<string, unknown>>(
-    "select id, bot_id, chain, address, max_outflow, last_check_at, last_result, created_at from wallets where user_id = $1 order by created_at desc",
+    "select id, bot_id, chain, address, max_outflow, qes_hot_cap, last_check_at, last_result, created_at from wallets where user_id = $1 order by created_at desc",
     [userId],
   );
   const settings = await getSettings(userId);
-  const counts = { green: 0, warning: 0, down: 0, pending: 0, armed: 0 };
+  const plan = await getAccountPlan(userId, t);
+  const trial = await trialState(userId, t);
+  const counts = { green: 0, warning: 0, down: 0, pending: 0, paused: 0, armed: 0 };
   for (const b of views) {
     counts[b.status as keyof typeof counts] = (counts[b.status as keyof typeof counts] || 0) + 1;
     if (b.kill_switch === "armed") counts.armed += 1;
@@ -571,7 +616,23 @@ export async function dashboardData(userId: string, demo = false) {
       kill_switch_secret: settings.kill_switch_secret,
       alert_cooldown_s: settings.alert_cooldown_s,
     },
-    limits: { bots: FREE_BOT_LIMIT, used: views.length },
+    limits: {
+      plan: plan.id,
+      plan_label: plan.label,
+      bots: plan.bots,
+      used: views.length,
+      wallets: plan.wallets,
+      wallets_used: wallets.length,
+      unlimited_bots: plan.unlimitedBots,
+      unlimited_wallets: plan.unlimitedWallets,
+      signed_kill_switch: plan.signedKillSwitch,
+      priority_alerts: plan.priorityAlerts,
+      expires_at: plan.expiresAt,
+      trial_badge: trial.badge,
+      trial_expires_at: trial.expiresAt,
+      trial_expired: trial.expired,
+      trial_days_left: trial.daysLeft,
+    },
     demo,
   };
 }

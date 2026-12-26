@@ -1,0 +1,16 @@
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at DOUBLE PRECISION;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  tx_signature TEXT NOT NULL UNIQUE,
+  tier TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  amount DOUBLE PRECISION NOT NULL,
+  recipient TEXT NOT NULL,
+  verified_at DOUBLE PRECISION NOT NULL,
+  plan_expires_at DOUBLE PRECISION NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_payments_user ON payments(user_id, verified_at);

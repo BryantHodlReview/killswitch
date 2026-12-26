@@ -27,7 +27,14 @@ export function clampNumber(value: unknown, fallback: number, min: number, max: 
   return Math.min(max, Math.max(min, n));
 }
 
-export const FREE_BOT_LIMIT = 1;
-export const MAX_WALLETS = 8;
+export {
+  FREE_BOT_LIMIT,
+  FREE_WALLET_LIMIT,
+  MAX_BOT_LIMIT,
+  MAX_WALLET_LIMIT,
+  PRO_BOT_LIMIT,
+  PRO_WALLET_LIMIT,
+} from "./plan-catalog";
+export const MAX_WALLETS = 50;
 export const MAX_RULES = 20;
 export const MAX_BODY_BYTES = 64 * 1024;

@@ -3,7 +3,9 @@ import { sql } from "@/lib/db";
 import { getSettings } from "@/lib/engine";
 import { json, readJson } from "@/lib/http";
 import { randomToken } from "@/lib/ids";
-import { allowPrivateWebhooks, assertSafeWebhookUrl } from "@/lib/ssrf";
+import { recordSecurityEvent } from "@/lib/audit";
+import { rejectIfSecretLeak } from "@/lib/security-http";
+import { allowPrivateWebhooks, guardWebhookUrl } from "@/lib/ssrf-guard";
 
 export const runtime = "nodejs";
 
@@ -26,6 +28,8 @@ export async function PUT(request: Request) {
   if (!isUser(user)) return user;
   try {
     const body = await readJson(request);
+    const leak = await rejectIfSecretLeak(user.id, body);
+    if (leak) return leak;
     const current = await getSettings(user.id);
     const alertUrl = body.alert_webhook_url == null ? current.alert_webhook_url : String(body.alert_webhook_url).trim();
     const killUrl = body.kill_switch_url == null ? current.kill_switch_url : String(body.kill_switch_url).trim();
@@ -34,12 +38,18 @@ export async function PUT(request: Request) {
       return json({ error: "alert_format must be generic, telegram, or discord" }, 400);
     }
     if (alertUrl) {
-      const check = await assertSafeWebhookUrl(alertUrl, { allowPrivate: allowPrivateWebhooks() });
-      if (!check.ok) return json({ error: check.error }, 400);
+      const check = await guardWebhookUrl(alertUrl, { allowPrivate: allowPrivateWebhooks() });
+      if (!check.ok) {
+        await recordSecurityEvent(user.id, "SSRF_BLOCKED", "SSRF_BLOCKED alert webhook rejected");
+        return json({ error: check.error, code: "SSRF_BLOCKED" }, 400);
+      }
     }
     if (killUrl) {
-      const check = await assertSafeWebhookUrl(killUrl, { allowPrivate: allowPrivateWebhooks() });
-      if (!check.ok) return json({ error: check.error }, 400);
+      const check = await guardWebhookUrl(killUrl, { allowPrivate: allowPrivateWebhooks() });
+      if (!check.ok) {
+        await recordSecurityEvent(user.id, "SSRF_BLOCKED", "SSRF_BLOCKED kill-switch webhook rejected");
+        return json({ error: check.error, code: "SSRF_BLOCKED" }, 400);
+      }
     }
     const rotate = Boolean(body.rotate_secret);
     const secret = rotate ? randomToken(32) : current.kill_switch_secret;

@@ -1,11 +1,36 @@
-export type Chain = "solana" | "base";
+export type Chain =
+  | "solana"
+  | "base"
+  | "ethereum"
+  | "arbitrum"
+  | "worldchain"
+  | "bnb"
+  | "polygon"
+  | "optimism"
+  | "avalanche"
+  | "bitcoin";
+export type EvmChain = Exclude<Chain, "solana" | "bitcoin">;
+export type NativeUnit = "SOL" | "ETH" | "BNB" | "POL" | "AVAX" | "BTC";
+
+export const WATCHED_CHAINS: Chain[] = [
+  "solana",
+  "base",
+  "ethereum",
+  "arbitrum",
+  "worldchain",
+  "bnb",
+  "polygon",
+  "optimism",
+  "avalanche",
+  "bitcoin",
+];
 
 export type WalletSnapshot = {
   chain: Chain;
   address: string;
   rpc: string;
   balance: number;
-  unit: "SOL" | "ETH";
+  unit: NativeUnit;
   total_outflow: number;
   outgoing_count: number;
   outflows: Array<Record<string, unknown>>;
@@ -24,28 +49,153 @@ export type WalletCheck = {
   passed: boolean;
 };
 
-const DEFAULT_RPC: Record<Chain, string> = {
-  solana: process.env.KILLSWITCH_SOLANA_RPC || "https://api.mainnet-beta.solana.com",
-  base: process.env.KILLSWITCH_BASE_RPC || "https://mainnet.base.org",
+const PUBLIC_RPC: Record<Chain, string[]> = {
+  solana: ["https://api.mainnet-beta.solana.com"],
+  base: ["https://mainnet.base.org", "https://base.publicnode.com", "https://1rpc.io/base"],
+  ethereum: ["https://ethereum.publicnode.com", "https://cloudflare-eth.com", "https://1rpc.io/eth"],
+  arbitrum: ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one.publicnode.com", "https://1rpc.io/arb"],
+  worldchain: [
+    "https://worldchain-mainnet.g.alchemy.com/public",
+    "https://480.rpc.thirdweb.com",
+    "https://worldchain.drpc.org",
+    "https://worldchain-mainnet.gateway.tenderly.co",
+  ],
+  bnb: ["https://bsc-dataseed.binance.org", "https://bsc-rpc.publicnode.com"],
+  polygon: ["https://polygon-bor-rpc.publicnode.com", "https://1rpc.io/matic"],
+  optimism: ["https://mainnet.optimism.io", "https://optimism-rpc.publicnode.com"],
+  avalanche: ["https://api.avax.network/ext/bc/C/rpc", "https://avalanche-c-chain-rpc.publicnode.com"],
+  bitcoin: ["https://mempool.space/api", "https://blockstream.info/api"],
 };
 
+const ENV_RPC: Record<Chain, string | undefined> = {
+  solana: process.env.KILLSWITCH_SOLANA_RPC,
+  base: process.env.KILLSWITCH_BASE_RPC,
+  ethereum: process.env.KILLSWITCH_ETHEREUM_RPC,
+  arbitrum: process.env.KILLSWITCH_ARBITRUM_RPC,
+  worldchain: process.env.KILLSWITCH_WORLDCHAIN_RPC,
+  bnb: process.env.KILLSWITCH_BNB_RPC,
+  polygon: process.env.KILLSWITCH_POLYGON_RPC,
+  optimism: process.env.KILLSWITCH_OPTIMISM_RPC,
+  avalanche: process.env.KILLSWITCH_AVALANCHE_RPC,
+  bitcoin: process.env.KILLSWITCH_BITCOIN_API,
+};
+
+const EVM_LOOKBACK: Record<EvmChain, number> = {
+  base: 24,
+  ethereum: 16,
+  arbitrum: 80,
+  worldchain: 36,
+  bnb: 40,
+  polygon: 40,
+  optimism: 40,
+  avalanche: 40,
+};
+
+export function isChain(value: string): value is Chain {
+  return (WATCHED_CHAINS as string[]).includes(value);
+}
+
+export function isEvmChain(value: string): value is EvmChain {
+  return isChain(value) && value !== "solana" && value !== "bitcoin";
+}
+
+export function nativeUnit(chain: string): NativeUnit {
+  switch (chain) {
+    case "solana":
+      return "SOL";
+    case "bnb":
+      return "BNB";
+    case "polygon":
+      return "POL";
+    case "avalanche":
+      return "AVAX";
+    case "bitcoin":
+      return "BTC";
+    case "base":
+    case "ethereum":
+    case "arbitrum":
+    case "worldchain":
+    case "optimism":
+      return "ETH";
+    default:
+      return "ETH";
+  }
+}
+
+export function rpcUrls(chain: Chain): string[] {
+  const override = ENV_RPC[chain]?.trim();
+  if (override) return [override];
+  return PUBLIC_RPC[chain];
+}
+
 export function rpcUrl(chain: Chain): string {
-  return DEFAULT_RPC[chain];
+  return rpcUrls(chain)[0];
 }
 
 export function isSolanaAddress(address: string): boolean {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
 }
 
-export function isBaseAddress(address: string): boolean {
+export function isEvmAddress(address: string): boolean {
   return /^0x[0-9a-fA-F]{40}$/.test(address);
 }
 
-export function validateWallet(chain: string, address: string): string | null {
-  if (chain !== "solana" && chain !== "base") return "Chain must be solana or base";
-  if (chain === "solana" && !isSolanaAddress(address)) return "Invalid Solana address";
-  if (chain === "base" && !isBaseAddress(address)) return "Invalid Base address";
+export function isBaseAddress(address: string): boolean {
+  return isEvmAddress(address);
+}
+
+export function isBitcoinAddress(address: string): boolean {
+  if (/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(address)) return true;
+  if (address !== address.toLowerCase() && address !== address.toUpperCase()) return false;
+  const lower = address.toLowerCase();
+  return /^bc1q[ac-hj-np-z02-9]{38}$/.test(lower) || /^bc1q[ac-hj-np-z02-9]{58}$/.test(lower) || /^bc1p[ac-hj-np-z02-9]{58}$/.test(lower);
+}
+
+export function bitcoinAddressKind(address: string): "taproot" | "segwit" | "p2sh" | "legacy" | null {
+  if (!isBitcoinAddress(address)) return null;
+  const lower = address.toLowerCase();
+  if (lower.startsWith("bc1p")) return "taproot";
+  if (lower.startsWith("bc1q")) return "segwit";
+  if (address.startsWith("3")) return "p2sh";
+  if (address.startsWith("1")) return "legacy";
   return null;
+}
+
+export function validateWallet(chain: string, address: string): string | null {
+  if (!isChain(chain)) {
+    return "Chain must be solana, base, ethereum, arbitrum, worldchain, bnb, polygon, optimism, avalanche, or bitcoin";
+  }
+  if (chain === "solana" && !isSolanaAddress(address)) return "Invalid Solana address";
+  if (chain === "bitcoin" && !isBitcoinAddress(address)) return "Invalid Bitcoin address";
+  if (isEvmChain(chain) && !isEvmAddress(address)) return "Invalid EVM address";
+  return null;
+}
+
+export function chainLabel(chain: string): string {
+  switch (chain) {
+    case "solana":
+      return "Solana";
+    case "base":
+      return "Base";
+    case "ethereum":
+      return "Ethereum";
+    case "arbitrum":
+      return "Arbitrum";
+    case "worldchain":
+      return "World Chain";
+    case "bnb":
+      return "BNB Chain";
+    case "polygon":
+      return "Polygon";
+    case "optimism":
+      return "Optimism";
+    case "avalanche":
+      return "Avalanche";
+    case "bitcoin":
+      return "Bitcoin";
+    default:
+      return chain;
+  }
 }
 
 class RpcError extends Error {}
@@ -56,7 +206,7 @@ async function rpc(url: string, method: string, params: unknown[], timeoutMs = 2
   try {
     const resp = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "killswitch/1.0" },
+      headers: { "Content-Type": "application/json", "User-Agent": "killswitch/1.1" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       signal: controller.signal,
     });
@@ -70,6 +220,14 @@ async function rpc(url: string, method: string, params: unknown[], timeoutMs = 2
   } finally {
     clearTimeout(timer);
   }
+}
+
+function weiToEth(hex: string): number {
+  const wei = BigInt(hex || "0x0");
+  const base = 10n ** 18n;
+  const whole = wei / base;
+  const frac = wei % base;
+  return Number(whole) + Number(frac) / 1e18;
 }
 
 export async function solanaSnapshot(
@@ -137,7 +295,12 @@ export async function solanaSnapshot(
   };
 }
 
-export async function baseSnapshot(address: string, url: string, lookbackBlocks = 24): Promise<WalletSnapshot> {
+export async function evmSnapshot(
+  chain: EvmChain,
+  address: string,
+  url: string,
+  lookbackBlocks = EVM_LOOKBACK[chain],
+): Promise<WalletSnapshot> {
   const started = Date.now();
   const addr = address.toLowerCase();
   const balHex = (await rpc(url, "eth_getBalance", [address, "latest"])) as string;
@@ -168,7 +331,7 @@ export async function baseSnapshot(address: string, url: string, lookbackBlocks 
       for (const tx of blk.transactions || []) {
         const frm = (tx.from || "").toLowerCase();
         const to = (tx.to || "").toLowerCase();
-        const val = Number.parseInt(tx.value || "0x0", 16) / 1e18;
+        const val = weiToEth(tx.value || "0x0");
         if (frm === addr && val > 0) {
           outflows.push({ hash: tx.hash, block: n, block_time: bts, value_eth: val, to: tx.to });
         } else if (to === addr && val > 0) {
@@ -179,11 +342,11 @@ export async function baseSnapshot(address: string, url: string, lookbackBlocks 
   }
   const totalOut = Number(outflows.reduce((sum, o) => sum + Number(o.value_eth), 0).toFixed(12));
   return {
-    chain: "base",
+    chain,
     address,
     rpc: url,
-    balance: Number.parseInt(balHex, 16) / 1e18,
-    unit: "ETH",
+    balance: weiToEth(balHex),
+    unit: nativeUnit(chain),
     total_outflow: totalOut,
     outgoing_count: outflows.length,
     outflows,
@@ -195,6 +358,66 @@ export async function baseSnapshot(address: string, url: string, lookbackBlocks 
       blocks_scanned: scanned,
     },
   };
+}
+
+async function httpJson(url: string, timeoutMs = 20000): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": "killswitch/1.4" },
+      signal: controller.signal,
+    });
+    if (!resp.ok) throw new RpcError(`HTTP ${resp.status}`);
+    return await resp.json();
+  } catch (error) {
+    if (error instanceof RpcError) throw error;
+    throw new RpcError(error instanceof Error ? error.name : "Error");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function bitcoinSnapshot(address: string, apiBase: string): Promise<WalletSnapshot> {
+  const started = Date.now();
+  const data = (await httpJson(`${apiBase.replace(/\/$/, "")}/address/${encodeURIComponent(address)}`)) as {
+    chain_stats?: {
+      funded_txo_sum?: number;
+      spent_txo_sum?: number;
+      tx_count?: number;
+      spent_txo_count?: number;
+    };
+  };
+  const stats = data.chain_stats || {};
+  const funded = Number(stats.funded_txo_sum || 0);
+  const spent = Number(stats.spent_txo_sum || 0);
+  const txCount = Number(stats.tx_count || 0);
+  const spentCount = Number(stats.spent_txo_count || 0);
+  const balance = (funded - spent) / 1e8;
+  const outflow = spent / 1e8;
+  return {
+    chain: "bitcoin",
+    address,
+    rpc: apiBase,
+    balance,
+    unit: "BTC",
+    total_outflow: outflow,
+    outgoing_count: spentCount,
+    outflows: spentCount > 0 ? [{ spent_txo_count: spentCount, spent_btc: outflow }] : [],
+    inflows: [],
+    elapsed_ms: Date.now() - started,
+    extra: {
+      tx_count: txCount,
+      spent_txo_count: spentCount,
+      funded_txo_sum: funded,
+      spent_txo_sum: spent,
+      address_kind: bitcoinAddressKind(address),
+    },
+  };
+}
+
+export async function baseSnapshot(address: string, url: string, lookbackBlocks = 24): Promise<WalletSnapshot> {
+  return evmSnapshot("base", address, url, lookbackBlocks);
 }
 
 export function evaluateWallet(
@@ -211,7 +434,10 @@ export function evaluateWallet(
       op: "<=",
       threshold: opts.maxOutflow,
       severity: "critical",
-      detail: `${snapshot.chain} outflow ${obs} ${unit} across ${snapshot.outgoing_count} outgoing tx in window (cap ${opts.maxOutflow} ${unit})`,
+      detail:
+        snapshot.chain === "bitcoin"
+          ? `${snapshot.chain} spent outflow ${obs} ${unit} across ${snapshot.outgoing_count} spent outputs (cap ${opts.maxOutflow} ${unit})`
+          : `${snapshot.chain} outflow ${obs} ${unit} across ${snapshot.outgoing_count} outgoing tx in window (cap ${opts.maxOutflow} ${unit})`,
       passed: obs <= opts.maxOutflow,
     });
   }
@@ -241,8 +467,46 @@ export function evaluateWallet(
   return checks;
 }
 
+async function snapshotOn(chain: Chain, address: string, url: string): Promise<WalletSnapshot> {
+  switch (chain) {
+    case "solana":
+      return solanaSnapshot(address, url);
+    case "base":
+    case "ethereum":
+    case "arbitrum":
+    case "worldchain":
+    case "bnb":
+    case "polygon":
+    case "optimism":
+    case "avalanche":
+      return evmSnapshot(chain, address, url);
+    case "bitcoin":
+      return bitcoinSnapshot(address, url);
+    default: {
+      const exhaustive: never = chain;
+      throw new Error(`Unsupported chain ${exhaustive}`);
+    }
+  }
+}
+
+let snapshotOverride: ((chain: Chain, address: string) => Promise<WalletSnapshot>) | null = null;
+
+export function setWalletSnapshotForTests(
+  next: ((chain: Chain, address: string) => Promise<WalletSnapshot>) | null,
+): void {
+  snapshotOverride = next;
+}
+
 export async function snapshotWallet(chain: Chain, address: string): Promise<WalletSnapshot> {
-  const url = rpcUrl(chain);
-  if (chain === "solana") return solanaSnapshot(address, url);
-  return baseSnapshot(address, url);
+  if (snapshotOverride) return snapshotOverride(chain, address);
+  const urls = rpcUrls(chain);
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      return await snapshotOn(chain, address, url);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Wallet RPC check failed");
 }

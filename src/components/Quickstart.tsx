@@ -7,11 +7,11 @@ const SNIPPETS = {
   curl: `curl -X POST "$KILLSWITCH_URL/api/v1/heartbeat" \\
   -H "Authorization: Bearer $BOT_TOKEN" \\
   -H "Content-Type: application/json" \\
-  -d '{"status":"ok","message":"alive"}'`,
+  -d '{"status":"ok","message":"alive","instance_id":"bot-1","install_id":"install-1","hostname":"bot-host"}'`,
   python: `import json, os, urllib.request
 req = urllib.request.Request(
     os.environ["KILLSWITCH_URL"].rstrip("/") + "/api/v1/heartbeat",
-    data=json.dumps({"status": "ok", "message": "alive"}).encode(),
+    data=json.dumps({"status": "ok", "message": "alive", "instance_id": "bot-1", "install_id": "install-1", "hostname": "bot-host"}).encode(),
     headers={"Authorization": "Bearer " + os.environ["BOT_TOKEN"], "Content-Type": "application/json"},
     method="POST",
 )
@@ -22,7 +22,7 @@ print(urllib.request.urlopen(req, timeout=10).read().decode())`,
     Authorization: "Bearer " + process.env.BOT_TOKEN,
     "Content-Type": "application/json",
   },
-  body: JSON.stringify({ status: "ok", message: "alive" }),
+  body: JSON.stringify({ status: "ok", message: "alive", instance_id: "bot-1", install_id: "install-1", hostname: "bot-host" }),
 });`,
 };
 

@@ -22,19 +22,37 @@ import ast
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 # Programs the probe is allowed to run on a monitored host. All are read-only.
 READ_ONLY_PROGRAMS = {"systemctl", "journalctl", "sha256sum", "stat", "cat", "grep", "tail", "head",
                       "ls", "wc", "find", "date", "awk", "sed", "sort", "uniq", "cut", "true"}
 FORBIDDEN_SYSTEMCTL = {"start", "stop", "restart", "reload", "enable", "disable", "kill", "mask",
                        "unmask", "reset-failed", "daemon-reload", "edit", "set-property", "isolate"}
+PROBE_INSTANCE_ID = uuid.uuid4().hex
+
+
+def probe_identity() -> dict[str, str]:
+    hostname = socket.gethostname()
+    machine = hashlib.sha256(f"{platform.system()}|{platform.machine()}|{uuid.getnode()}".encode()).hexdigest()
+    install_id = os.environ.get("KILLSWITCH_INSTALL_ID") or hashlib.sha256(
+        f"{hostname}|{machine}".encode()
+    ).hexdigest()[:32]
+    return {
+        "instance_id": PROBE_INSTANCE_ID,
+        "install_id": install_id,
+        "hostname": hostname,
+        "machine_fingerprint": machine,
+    }
 
 
 class UnsafeCommand(Exception):
@@ -365,6 +383,7 @@ def main(argv=None):
         target_token = t.get("bot_token") or token
         code, body, ms = api(args.killswitch_url, "/api/v1/heartbeat", {
             "status": status, "message": msg[:900], "source": "probe", "checks": res["checks"],
+            **probe_identity(),
         }, token=target_token)
         entry["push"] = {"http": code, "latency_ms": round(ms, 1), "killswitch_status": body.get("status")}
 

@@ -1,12 +1,12 @@
 import { cookieSecure, createSession, createUser, sessionCookie } from "@/lib/auth";
 import { seedDemoBots } from "@/lib/engine";
-import { clientKey, json, rateLimit } from "@/lib/http";
+import { json, rateLimit } from "@/lib/http";
 import { randomToken } from "@/lib/ids";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  if (!rateLimit(clientKey(request, "demo"), 10, 60_000)) {
+  if (!rateLimit("demo:global", 40, 60_000)) {
     return json({ error: "Too many demo sessions" }, 429);
   }
   const email = `demo-${randomToken(8)}@killswitch.local`;

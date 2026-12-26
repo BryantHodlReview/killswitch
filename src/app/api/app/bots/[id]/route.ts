@@ -1,6 +1,7 @@
 import { isUser, requireUser } from "@/lib/auth";
 import { deleteBot, getBotById, updateBot, type RuleInput } from "@/lib/engine";
 import { json, readJson } from "@/lib/http";
+import { rejectIfSecretLeak } from "@/lib/security-http";
 
 export const runtime = "nodejs";
 
@@ -10,6 +11,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const { id } = await context.params;
   try {
     const body = await readJson(request);
+    const leak = await rejectIfSecretLeak(user.id, body);
+    if (leak) return leak;
     const bot = await updateBot(user.id, id, {
       label: body.label != null ? String(body.label) : undefined,
       timeout_s: body.timeout_s != null ? Number(body.timeout_s) : undefined,

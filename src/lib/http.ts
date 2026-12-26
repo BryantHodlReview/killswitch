@@ -36,7 +36,46 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return true;
 }
 
-export function clientKey(request: Request, extra = ""): string {
-  const fwd = request.headers.get("x-forwarded-for") || "local";
-  return `${fwd.split(",")[0].trim()}|${extra}`;
+export function resetRateLimits(): void {
+  hits.clear();
+}
+
+export function clientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim() || "0.0.0.0";
+  return request.headers.get("x-real-ip")?.trim() || "0.0.0.0";
+}
+
+export function clientKey(_request: Request, extra = ""): string {
+  return extra || "anon";
+}
+
+export function authRateLimit(): number {
+  const configured = Number(process.env.KILLSWITCH_AUTH_RATE_LIMIT || "");
+  if (Number.isFinite(configured) && configured > 0) return configured;
+  return process.env.VITEST === "true" ? 1000 : 20;
+}
+
+export function heartbeatIpRateLimit(): number {
+  const configured = Number(process.env.KILLSWITCH_HEARTBEAT_RATE_LIMIT || "");
+  if (Number.isFinite(configured) && configured > 0) return configured;
+  return process.env.VITEST === "true" ? 5000 : 120;
+}
+
+export function publicQesRateLimit(): number {
+  const configured = Number(process.env.KILLSWITCH_PUBLIC_QES_RATE_LIMIT || "");
+  if (Number.isFinite(configured) && configured > 0) return configured;
+  return process.env.VITEST === "true" ? 1000 : 15;
+}
+
+export function threatGraphRateLimit(): number {
+  const configured = Number(process.env.KILLSWITCH_THREAT_GRAPH_RATE_LIMIT || "");
+  if (Number.isFinite(configured) && configured > 0) return configured;
+  return process.env.VITEST === "true" ? 1000 : 6;
+}
+
+export function rateLimited(retryAfterS = 60): Response {
+  return json({ error: "Too many requests", code: "AUTH_RATE_LIMITED" }, 429, {
+    "Retry-After": String(retryAfterS),
+  });
 }

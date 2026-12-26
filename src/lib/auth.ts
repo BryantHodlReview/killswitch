@@ -7,6 +7,7 @@ import {
   sha256Hex,
   verifyPassword,
 } from "./ids";
+import { newTrialWindow, recordTrialEmail } from "./trial";
 import { normalizeEmail, validateEmail, validatePassword } from "./validate";
 
 export const SESSION_COOKIE = "ks_session";
@@ -31,10 +32,13 @@ export async function createUser(emailRaw: string, password: string, isDemo = fa
   const { salt, hash } = hashPassword(password);
   const id = newId();
   const created = nowSeconds();
+  const trial = isDemo ? { startedAt: null, expiresAt: null } : newTrialWindow(created);
   await sql(
-    "insert into users (id, email, password_salt, password_hash, is_demo, created_at) values ($1,$2,$3,$4,$5,$6)",
-    [id, email, salt, hash, isDemo, created],
+    `insert into users (id, email, password_salt, password_hash, is_demo, created_at, trial_started_at, trial_expires_at, requirements_accepted_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [id, email, salt, hash, isDemo, created, trial.startedAt, trial.expiresAt, isDemo ? null : created],
   );
+  if (!isDemo) await recordTrialEmail(id, email, created);
   await sql(
     "insert into user_settings (user_id, kill_switch_secret, alert_format, alert_cooldown_s) values ($1,$2,'generic',900)",
     [id, randomToken(32)],

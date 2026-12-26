@@ -45,23 +45,24 @@ export function LandingDemo() {
   return (
     <div className="stack">
       <div className="bot-grid">
-        {bots.map((bot) => (
+        {bots.map((bot, index) => (
           <button
             key={bot.name}
             type="button"
-            className={`card bot-card ${bot.status}`}
+            className={`card bot-card reveal-card ${bot.status}${bot.kill_switch === "armed" || bot.status === "down" || bot.status === "warning" ? " threat" : ""}`}
+            data-reveal=""
             onClick={() => setSelected(bot.name)}
-            style={{ textAlign: "left", cursor: "pointer", color: "inherit" }}
+            style={{ textAlign: "left", cursor: "pointer", color: "inherit", ["--reveal-delay" as string]: `${index * 70}ms` }}
           >
             <div className="row">
               <strong>{bot.label}</strong>
-              <span className={`pill ${bot.status}`}>{bot.status}</span>
+              <span className={`pill status-badge ${bot.status}`} data-reveal="" style={{ ["--reveal-delay" as string]: `${index * 70 + 40}ms` }}>{bot.status}</span>
             </div>
             <div className="muted small" style={{ marginTop: 8 }}>
               Last heartbeat {age(bot.heartbeat_age_s)} · timeout {bot.timeout_s}s
             </div>
             <div style={{ marginTop: 10 }}>
-              <span className={`pill ${bot.kill_switch}`}>{bot.kill_switch === "armed" ? "Kill-switch armed" : "Kill-switch disarmed"}</span>
+              <span className={`pill status-badge ${bot.kill_switch}`} data-reveal="" style={{ ["--reveal-delay" as string]: `${index * 70 + 80}ms` }}>{bot.kill_switch === "armed" ? "Kill-switch armed" : "Kill-switch disarmed"}</span>
             </div>
           </button>
         ))}
